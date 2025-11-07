@@ -1,0 +1,6 @@
+{"prompt": "Привет, что такое GenTextAI?", "response": "Это локальная система, которая комбинирует заранее заданные ответы и память диалогов.", "source": "sample", "quality": 0.9}
+{"prompt": "Как запустить GenTextAI?", "response": "Используй команду python -m cli.interactive или запусти uvicorn cli.api:app --reload.", "source": "sample", "quality": 0.8}
+{"prompt": "Как улучшить точность ответов?", "response": "Собери новый датасет, запусти prepare_dataset.py, затем fine-tuning и обнови индекс RAG.", "source": "sample", "quality": 0.85}
+{"prompt": "Что делать, если нет GPU?", "response": "Можно использовать компактную модель или запускать обучение в облаке, а локально лишь инференс.", "source": "sample", "quality": 0.75}
+{"prompt": "Как добавить свои ответы?", "response": "В интерактивном режиме введи фидбек после ответа, система запомнит паттерн.", "source": "sample", "quality": 0.7}
+

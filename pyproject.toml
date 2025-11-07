@@ -1,0 +1,47 @@
+[project]
+name = "gentextai"
+version = "0.1.0"
+description = "Локальная платформа для создания умных текстовых ассистентов с поддержкой обучения, RAG и LLM-генерации"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Proprietary" }
+authors = [
+  { name = "Aleksandr" },
+]
+keywords = ["ai", "chatbot", "nlp", "rag", "llm", "telegram-bot"]
+
+dependencies = [
+  "fastapi",
+  "pydantic>=2.0",
+  "typer",
+  "rich",
+  "numpy",
+  "pandas",
+  "datasets",
+  "transformers",
+  "accelerate",
+  "peft",
+  "trl",
+  "chromadb",
+  "sentence-transformers",
+  "uvicorn",
+  "httpx",
+  "aiogram>=3.0.0",
+  "python-dotenv",
+  "requests",
+  "beautifulsoup4",
+]
+
+[project.optional-dependencies]
+rag = [
+  "faiss-cpu; platform_system != 'Windows'",
+]
+dev = [
+  "pytest",
+  "pytest-asyncio",
+]
+
+[build-system]
+requires = ["setuptools", "wheel"]
+build-backend = "setuptools.build_meta"
+

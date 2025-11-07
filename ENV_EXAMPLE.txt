@@ -1,0 +1,25 @@
+# GenTextAI - Пример конфигурации переменных окружения
+# 
+# Создайте файл .env в корне проекта и скопируйте туда эти переменные с вашими значениями
+
+# Telegram Bot Token (обязательно для бота)
+# Получите токен у @BotFather в Telegram
+TELEGRAM_BOT_TOKEN=your_telegram_bot_token_here
+
+# Путь к векторному индексу RAG (опционально)
+GENTEXTAI_INDEX=data/indexes/main
+
+# LLM модель для генерации ответов (опционально)
+# Примеры: microsoft/DialoGPT-medium, mistralai/Mistral-7B-Instruct-v0.2
+GENTEXTAI_LLM_MODEL=
+
+# Уровень логирования: DEBUG, INFO, WARNING, ERROR (по умолчанию: INFO)
+GENTEXTAI_LOG_LEVEL=INFO
+
+# ============================================
+# Альтернатива: установка через PowerShell
+# ============================================
+# setx TELEGRAM_BOT_TOKEN "your_token_here"
+# setx GENTEXTAI_INDEX "C:\\path\\to\\index"
+# setx GENTEXTAI_LLM_MODEL "model_name"
+
