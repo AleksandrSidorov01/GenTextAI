@@ -11,6 +11,11 @@ from typing import Any
 
 from gntx.config import DATA_DIR
 
+try:
+    from gntx.style_adapter import UserStyle
+except ImportError:
+    UserStyle = None
+
 logger = logging.getLogger("GenTextAI.UserManager")
 
 USERS_DIR = DATA_DIR / "users"
@@ -20,7 +25,7 @@ USERS_INDEX_FILE = DATA_DIR / "users_index.json"
 @dataclass
 class UserData:
     """Данные пользователя."""
-    
+
     user_id: str
     created_at: float
     last_seen: float
@@ -30,6 +35,7 @@ class UserData:
     context_memory: list[dict[str, Any]] = field(default_factory=list)  # Важные факты о пользователе
     preferences: dict[str, Any] = field(default_factory=dict)
     feedback_history: list[dict[str, Any]] = field(default_factory=list)  # История оценок ответов
+    user_style: dict[str, Any] | None = None  # Стиль общения пользователя
     
     def to_dict(self) -> dict[str, Any]:
         """Преобразует в словарь для сохранения."""
@@ -364,7 +370,7 @@ class UserManager:
     def add_user_feedback(self, user_id: str, answer: str, pattern_name: str | None, liked: bool) -> None:
         """
         Добавляет оценку ответа для пользователя.
-        
+
         Args:
             user_id: ID пользователя
             answer: Текст ответа
@@ -375,4 +381,33 @@ class UserManager:
         user_data.add_feedback(answer, pattern_name, liked)
         self.save_user(user_id)
         logger.debug(f"Добавлена оценка пользователя {user_id}: {'лайк' if liked else 'дизлайк'}")
+
+    def get_user_style(self, user_id: str) -> dict[str, Any] | None:
+        """
+        Получает стиль общения пользователя.
+
+        Args:
+            user_id: ID пользователя
+
+        Returns:
+            Словарь со стилем или None
+        """
+        try:
+            user_data = self.get_user(user_id, create_if_missing=False)
+            return user_data.user_style
+        except ValueError:
+            return None
+
+    def update_user_style(self, user_id: str, style_data: dict[str, Any]) -> None:
+        """
+        Обновляет стиль общения пользователя.
+
+        Args:
+            user_id: ID пользователя
+            style_data: Данные стиля
+        """
+        user_data = self.get_user(user_id, create_if_missing=True)
+        user_data.user_style = style_data
+        self.save_user(user_id)
+        logger.debug(f"Обновлен стиль пользователя {user_id}")
 

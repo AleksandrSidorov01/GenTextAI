@@ -11,6 +11,11 @@ try:
 except ImportError:
     SmartContextManager = None
 
+try:
+    from .dialogue_threads import DialogueThreadManager
+except ImportError:
+    DialogueThreadManager = None
+
 
 @dataclass
 class MessageContext:
@@ -22,22 +27,34 @@ class MessageContext:
 
 class DialogueContext:
     """Управление контекстом диалога."""
-    
-    def __init__(self, max_history: int = 10, use_smart_context: bool = True) -> None:
+
+    def __init__(self, max_history: int = 10, use_smart_context: bool = True, use_threads: bool = True) -> None:
         self.max_history = max_history
         self.messages: deque[MessageContext] = deque(maxlen=max_history * 2)  # Больше места для умного управления
         self.use_smart_context = use_smart_context and SmartContextManager is not None
         self.smart_manager = SmartContextManager(max_context_size=max_history) if self.use_smart_context else None
+
+        # Поддержка нитей диалога
+        self.use_threads = use_threads and DialogueThreadManager is not None
+        self.thread_manager = DialogueThreadManager() if self.use_threads else None
     
     def add_user_message(self, content: str) -> None:
         """Добавляет сообщение пользователя."""
         import time
         self.messages.append(MessageContext(role="user", content=content, timestamp=time.time()))
+
+        # Добавляем в нить диалога
+        if self.use_threads and self.thread_manager:
+            self.thread_manager.add_message("user", content)
     
     def add_assistant_message(self, content: str) -> None:
         """Добавляет сообщение ассистента."""
         import time
         self.messages.append(MessageContext(role="assistant", content=content, timestamp=time.time()))
+
+        # Добавляем в нить диалога
+        if self.use_threads and self.thread_manager:
+            self.thread_manager.add_message("assistant", content)
     
     def get_conversation_history(self, format_for_llm: bool = False) -> str:
         """
@@ -58,14 +75,20 @@ class DialogueContext:
         
         return "\n".join(f"{msg.role}: {msg.content}" for msg in self.messages)
     
-    def get_recent_context(self, last_n: int = 3) -> str:
+    def get_recent_context(self, last_n: int = 3, include_threads: bool = False) -> str:
         """Возвращает последние N сообщений для контекста."""
+        # Если используются нити диалога, берем контекст из текущей нити
+        if include_threads and self.use_threads and self.thread_manager:
+            thread_context = self.thread_manager.get_current_context(include_inactive=False)
+            if thread_context:
+                return thread_context
+
         if self.use_smart_context and self.smart_manager and len(self.messages) > self.max_history:
             # Используем умное управление контекстом
             messages_dict = [asdict(msg) for msg in self.messages]
             compressed = self.smart_manager.get_compressed_context(messages_dict, use_summary=True)
             return compressed
-        
+
         recent = list(self.messages)[-last_n:] if len(self.messages) > last_n else list(self.messages)
         return "\n".join(f"{msg.role}: {msg.content}" for msg in recent)
     
