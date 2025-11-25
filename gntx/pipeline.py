@@ -27,6 +27,23 @@ from .enhancements import (
     get_time_context,
 )
 
+# Новые модули для улучшений
+try:
+    from .smart_recall import SmartRecall
+except ImportError:
+    SmartRecall = None
+
+try:
+    from .style_adapter import StyleAdapter, UserStyle
+except ImportError:
+    StyleAdapter = None
+    UserStyle = None
+
+try:
+    from .proactive_learning import ProactiveLearning
+except ImportError:
+    ProactiveLearning = None
+
 logger = logging.getLogger("GenTextAI.Pipeline")
 
 
@@ -75,6 +92,11 @@ class GenTextAI:
         self.intent_recognizer = create_intent_recognizer() if use_intent_recognition else None
         self.learning_improvement = create_learning_improvement(self.db)
 
+        # Новые улучшения
+        self.smart_recall = SmartRecall() if SmartRecall and user_id else None
+        self.style_adapter = StyleAdapter() if StyleAdapter and user_id else None
+        self.proactive_learning = ProactiveLearning(self.db) if ProactiveLearning else None
+
     def process(self, user_input: str) -> retrieval.CandidateAnswer:
         # Автоматическое обслуживание (если нужно)
         if self.auto_maintenance_enabled and self.auto_maintenance.should_run_maintenance():
@@ -113,8 +135,38 @@ class GenTextAI:
         
         # Загружаем контекст пользователя, если доступен
         user_context_summary = ""
+        user_style = None
+        recalled_context = ""
         if self.user_manager and self.user_id:
             user_context_summary = self.user_manager.get_user_context_summary(self.user_id)
+
+            # Анализируем стиль пользователя
+            if self.style_adapter and StyleAdapter:
+                style_data = self.user_manager.get_user_style(self.user_id)
+                if style_data:
+                    # Восстанавливаем UserStyle из словаря
+                    from dataclasses import asdict, fields
+                    user_style = UserStyle(**style_data)
+                else:
+                    user_style = UserStyle()
+
+                # Обновляем стиль на основе нового сообщения
+                user_style = self.style_adapter.analyze_user_message(user_input, user_style)
+                self.user_manager.update_user_style(self.user_id, asdict(user_style) if hasattr(user_style, '__dict__') else user_style.__dict__)
+
+            # Умный recall релевантных прошлых диалогов
+            if self.smart_recall:
+                user_history = self.user_manager.get_user_history(self.user_id, limit=100)
+                if user_history and self.smart_recall.should_recall(user_input, len(self.context.messages)):
+                    recalled = self.smart_recall.find_relevant_history(
+                        user_input,
+                        user_history,
+                        exclude_recent_n=len(self.context.messages) // 2
+                    )
+                    if recalled:
+                        recalled_context = self.smart_recall.format_recalls_for_context(recalled)
+                        logger.info(f"Добавлен recalled контекст: {len(recalled)} диалогов")
+
             # Загружаем последние диалоги пользователя в контекст только если контекст пуст
             if len(self.context.messages) == 0:
                 user_history = self.user_manager.get_user_history(self.user_id, limit=3)
@@ -193,13 +245,20 @@ class GenTextAI:
                     context_parts.append(f"История диалога:\n{dialogue_history}")
                 if user_context_summary:
                     context_parts.append(user_context_summary)
+                # Добавляем recalled контекст из прошлых диалогов
+                if recalled_context:
+                    context_parts.append(recalled_context)
                 full_context = "\n\n".join(context_parts)
             else:
                 # Даже для простых вопросов используем контекст пользователя, если есть
+                context_parts = []
+                if rag_context:
+                    context_parts.append(rag_context)
                 if user_context_summary:
-                    full_context = f"{rag_context}\n\n{user_context_summary}" if rag_context else user_context_summary
-                else:
-                    full_context = rag_context
+                    context_parts.append(user_context_summary)
+                if recalled_context:
+                    context_parts.append(recalled_context)
+                full_context = "\n\n".join(context_parts) if context_parts else ""
             
             if full_context:
                 try:
@@ -338,7 +397,12 @@ class GenTextAI:
         # Персонализация ответа
         if self.use_personalization and self.personalization and self.user_id:
             candidate.answer = self.personalization.adapt_answer(self.user_id, candidate.answer)
-        
+
+        # Адаптация стиля ответа под пользователя
+        if self.style_adapter and user_style:
+            candidate.answer = self.style_adapter.adapt_response(candidate.answer, user_style)
+            logger.debug(f"Ответ адаптирован под стиль пользователя: {self.style_adapter.get_style_description(user_style)}")
+
         # Адаптация к временному контексту
         if self.use_time_context and time_context:
             candidate.answer = adapt_answer_to_time(candidate.answer, time_context)
@@ -392,7 +456,15 @@ class GenTextAI:
         # Обновляем профиль пользователя
         if self.use_personalization and self.personalization and self.user_id:
             self.personalization.update_interaction(self.user_id, user_input, candidate.answer)
-        
+
+        # Проактивное обучение - записываем взаимодействие
+        if self.proactive_learning:
+            self.proactive_learning.record_interaction(
+                question=user_input,
+                answer=candidate.answer,
+                confidence=candidate.confidence,
+            )
+
         return candidate
     
     def _is_identity_question(self, user_input: str) -> bool:
